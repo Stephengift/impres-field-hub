@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AICoach } from "@/components/ai-coach";
 import { RepAvatar } from "@/components/rep-avatar";
 import { ScoreBadge, StatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
@@ -124,7 +125,10 @@ function NewVisitForm() {
       notes: notes.trim(),
       nextVisitDate: effectiveNextVisit,
     };
-    const items: ActionItem[] = newActions.map((text, i) => ({
+    const items: ActionItem[] = newActions
+      .map((t) => t.trim())
+      .filter(Boolean)
+      .map((text, i) => ({
       id: `a-${visitId}-${i + 1}`,
       repId,
       visitId,
@@ -251,10 +255,35 @@ function NewVisitForm() {
               <CardDescription>Agreed actions carry over and are reviewed at the next visit.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <AICoach
+                request={
+                  rep
+                    ? {
+                        repName: rep.name,
+                        division: rep.division,
+                        customerType: customerType || undefined,
+                        ratings,
+                        previousRatings: lastVisit?.ratings,
+                        strengths,
+                        developmentAreas,
+                        notes,
+                        openActionItems: openItems.filter((a) => reviewed[a.id] !== "done").map((a) => a.text),
+                      }
+                    : null
+                }
+                ratedCount={ratedCount}
+                addedActions={newActions}
+                onAddAction={(text) => setNewActions((list) => (list.includes(text) ? list : [...list, text]))}
+              />
               <div className="space-y-2">
                 {newActions.map((a, i) => (
-                  <div key={i} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
-                    <span className="flex-1">{a}</span>
+                  <div key={i} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm focus-within:border-brand/50 focus-within:bg-white">
+                    <input
+                      value={a}
+                      onChange={(e) => setNewActions((list) => list.map((x, j) => (j === i ? e.target.value : x)))}
+                      aria-label={`Action item ${i + 1}`}
+                      className="min-w-0 flex-1 bg-transparent py-0.5 outline-none"
+                    />
                     <button
                       onClick={() => setNewActions((list) => list.filter((_, j) => j !== i))}
                       className="text-slate-400 hover:text-red-600"
