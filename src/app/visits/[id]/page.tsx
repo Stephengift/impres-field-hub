@@ -1,14 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { ArrowDownRight, ArrowLeft, ArrowRight, ArrowUpRight, CalendarClock, ClipboardList, Minus, Plus } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowDownRight,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarClock,
+  ClipboardList,
+  Lock,
+  Minus,
+  Pencil,
+  Plus,
+} from "lucide-react";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RepAvatar } from "@/components/rep-avatar";
 import { ScoreBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
+import { canCompleteActionItem } from "@/lib/permissions";
 import { useData, visitsFor } from "@/lib/store";
 import { CATEGORIES, SCALE, overallScore } from "@/lib/types";
 
@@ -22,9 +37,22 @@ const BAR_COLOR: Record<number, string> = {
 
 export default function VisitDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { reps, visits, actionItems, setActionItemStatus } = useData();
+  const router = useRouter();
+  const {
+    reps,
+    visits,
+    archivedVisits,
+    actionItems,
+    archivedActionItems,
+    setActionItemStatus,
+    setVisitArchived,
+    finalizeVisit,
+    me,
+    can,
+  } = useData();
+  const canEdit = can("editVisit");
 
-  const visit = visits.find((v) => v.id === id);
+  const visit = visits.find((v) => v.id === id) ?? archivedVisits.find((v) => v.id === id);
   if (!visit) {
     return (
       <div className="py-20 text-center">
@@ -37,13 +65,43 @@ export default function VisitDetailPage() {
     );
   }
 
+  const archived = Boolean(visit.archivedAt);
   const rep = reps.find((r) => r.id === visit.repId);
-  const repVisits = visitsFor(visits, visit.repId);
+  // An archived visit is shown in place among the rep's visits, but doesn't count anywhere else.
+  const repVisits = visitsFor(archived ? [...visits, visit] : visits, visit.repId);
   const index = repVisits.findIndex((v) => v.id === visit.id);
   const prev = index > 0 ? repVisits[index - 1] : undefined;
   const next = index < repVisits.length - 1 ? repVisits[index + 1] : undefined;
   const score = overallScore(visit);
-  const items = actionItems.filter((a) => a.visitId === visit.id);
+  const items = (archived ? archivedActionItems : actionItems).filter((a) => a.visitId === visit.id);
+
+  function handleArchive() {
+    if (!visit) return;
+    const message =
+      "Archive this visit?\n\nIt will be hidden from the dashboard, charts and history. It is not deleted: you can restore it from Visit History.";
+    if (!window.confirm(message)) return;
+    const visitId = visit.id;
+    setVisitArchived(visitId, true);
+    toast.success("Visit archived", {
+      description: "Hidden everywhere, but not deleted.",
+      action: { label: "Undo", onClick: () => setVisitArchived(visitId, false) },
+    });
+    router.push("/visits");
+  }
+
+  function handleFinalize() {
+    if (!visit) return;
+    const message = `Finalise this visit?\n\nRatings and notes will be locked permanently. Do this once you've reviewed the visit with ${rep?.name ?? "the rep"}.`;
+    if (!window.confirm(message)) return;
+    finalizeVisit(visit.id);
+    toast.success("Visit finalised", { description: "Ratings and notes are now locked." });
+  }
+
+  function handleRestore() {
+    if (!visit) return;
+    setVisitArchived(visit.id, false);
+    toast.success("Visit restored");
+  }
 
   return (
     <div className="space-y-6">
@@ -53,6 +111,11 @@ export default function VisitDetailPage() {
           <ArrowLeft className="size-4" /> Visit history
         </Link>
         <div className="flex gap-2">
+          {!archived && canEdit && (
+            <Button variant="ghost" size="sm" className="text-slate-500" onClick={handleArchive}>
+              <Archive /> Archive visit
+            </Button>
+          )}
           {prev && (
             <Link href={`/visits/${prev.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
               <ArrowLeft /> Previous visit
@@ -65,6 +128,21 @@ export default function VisitDetailPage() {
           )}
         </div>
       </div>
+
+      {archived && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-amber-50 px-5 py-3.5 text-sm text-amber-900 ring-1 ring-amber-200">
+          <Archive className="size-4 shrink-0 text-amber-600" />
+          <p className="flex-1">
+            <span className="font-medium">Archived on {format(parseISO(visit.archivedAt!), "MMMM d, yyyy")}.</span> Hidden
+            from the dashboard, charts and history, but never deleted: the record is kept for audit.
+          </p>
+          {canEdit && (
+            <Button variant="outline" size="sm" onClick={handleRestore}>
+              <ArchiveRestore /> Restore visit
+            </Button>
+          )}
+        </div>
+      )}
 
       {/* Header */}
       <Card>
@@ -97,6 +175,39 @@ export default function VisitDetailPage() {
             <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Overall</p>
             <ScoreBadge score={score} className="mt-1 px-3 py-1 text-2xl" />
             {prev && <Change value={score - overallScore(prev)} />}
+          </div>
+
+          {/* Lock status: editable until finalised, then locked for good */}
+          <div className="flex basis-full flex-wrap items-center gap-3 border-t border-slate-200/70 pt-4">
+            {visit.finalizedAt ? (
+              <>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+                  <Lock className="size-3.5" /> Finalised {format(parseISO(visit.finalizedAt), "MMM d, yyyy")}
+                </span>
+                <p className="text-xs text-slate-500">Locked: ratings and notes can no longer change.</p>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
+                  <Pencil className="size-3.5" /> Draft
+                </span>
+                <p className="flex-1 text-xs text-slate-500">
+                  {canEdit
+                    ? "Editable until you finalise it after reviewing with the rep."
+                    : "Not yet finalised by the manager."}
+                </p>
+                {!archived && canEdit && (
+                  <div className="flex gap-2">
+                    <Link href={`/visits/${visit.id}/edit`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                      <Pencil /> Edit
+                    </Link>
+                    <Button size="sm" className="bg-brand hover:bg-brand-dark" onClick={handleFinalize}>
+                      <Lock /> Finalise
+                    </Button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -162,6 +273,7 @@ export default function VisitDetailPage() {
                           type="checkbox"
                           className="mt-0.5 size-4 accent-emerald-600"
                           checked={a.status === "done"}
+                          disabled={archived || !canCompleteActionItem(me, a.repId)}
                           onChange={(e) => setActionItemStatus(a.id, e.target.checked ? "done" : "open")}
                         />
                         <span className={cn("text-slate-700", a.status === "done" && "text-slate-400 line-through")}>
@@ -192,7 +304,7 @@ export default function VisitDetailPage() {
             </CardContent>
           </Card>
 
-          {rep && !next && (
+          {rep && !next && !archived && can("createVisit") && (
             <Link
               href={`/visits/new?rep=${rep.id}`}
               className={cn(buttonVariants({ size: "lg" }), "w-full bg-brand hover:bg-brand-dark")}
@@ -208,17 +320,26 @@ export default function VisitDetailPage() {
         <CardHeader>
           <CardTitle className="text-base">Coaching notes</CardTitle>
         </CardHeader>
-        <CardContent className="grid gap-6 md:grid-cols-3">
+        <CardContent className={cn("grid gap-6", can("viewPrivateNotes") ? "md:grid-cols-3" : "md:grid-cols-2")}>
           <Note title="Strengths observed" text={visit.strengths} tone="emerald" />
           <Note title="Areas for development" text={visit.developmentAreas} tone="amber" />
-          <Note title="Additional notes" text={visit.notes} tone="slate" />
+          {/* Private notes: manager only. Other roles never receive them from the server. */}
+          {can("viewPrivateNotes") && <Note
+            title={
+              <span className="inline-flex items-center gap-1">
+                <Lock className="size-3" /> Private notes · manager only
+              </span>
+            }
+            text={visit.notes}
+            tone="slate"
+          />}
         </CardContent>
       </Card>
     </div>
   );
 }
 
-function Note({ title, text, tone }: { title: string; text: string; tone: "emerald" | "amber" | "slate" }) {
+function Note({ title, text, tone }: { title: React.ReactNode; text: string; tone: "emerald" | "amber" | "slate" }) {
   const border = { emerald: "border-emerald-400", amber: "border-amber-400", slate: "border-slate-300" }[tone];
   return (
     <div className={cn("border-l-2 pl-4", border)}>

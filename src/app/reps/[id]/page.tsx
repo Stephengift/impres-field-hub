@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { RepAvatar } from "@/components/rep-avatar";
 import { ScoreBadge, StatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
+import { canCompleteActionItem, homeFor } from "@/lib/permissions";
 import { daysSince, repStatus, useData, visitsFor } from "@/lib/store";
 import { CATEGORIES, SCALE, overallScore, type CategoryKey } from "@/lib/types";
 
@@ -49,7 +50,7 @@ type Metric = "overall" | CategoryKey;
 
 export default function RepProfilePage() {
   const { id } = useParams<{ id: string }>();
-  const { reps, visits, actionItems, setActionItemStatus } = useData();
+  const { reps, visits, actionItems, setActionItemStatus, me, can } = useData();
   const [metric, setMetric] = useState<Metric>("overall");
 
   const rep = reps.find((r) => r.id === id);
@@ -57,8 +58,9 @@ export default function RepProfilePage() {
     return (
       <div className="py-20 text-center">
         <h1 className="text-xl font-semibold text-ink">Representative not found</h1>
-        <Link href="/reps" className={cn(buttonVariants({ variant: "outline" }), "mt-6")}>
-          Back to representatives
+        <p className="mt-2 text-sm text-slate-500">Or they aren&apos;t someone your role can see.</p>
+        <Link href={me ? homeFor(me) : "/reps"} className={cn(buttonVariants({ variant: "outline" }), "mt-6")}>
+          Go to my home page
         </Link>
       </div>
     );
@@ -93,9 +95,11 @@ export default function RepProfilePage() {
 
   return (
     <div className="space-y-6">
-      <Link href="/reps" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-ink">
-        <ArrowLeft className="size-4" /> Representatives
-      </Link>
+      {can("viewTeam") && (
+        <Link href="/reps" className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-ink">
+          <ArrowLeft className="size-4" /> Representatives
+        </Link>
+      )}
 
       {/* Header */}
       <Card>
@@ -125,9 +129,11 @@ export default function RepProfilePage() {
             <Link href={`/visits?rep=${rep.id}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
               <History /> All visits
             </Link>
-            <Link href={`/visits/new?rep=${rep.id}`} className={cn(buttonVariants({ size: "lg" }), "bg-brand hover:bg-brand-dark")}>
-              <Plus /> Start visit
-            </Link>
+            {can("createVisit") && (
+              <Link href={`/visits/new?rep=${rep.id}`} className={cn(buttonVariants({ size: "lg" }), "bg-brand hover:bg-brand-dark")}>
+                <Plus /> Start visit
+              </Link>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -330,6 +336,7 @@ export default function RepProfilePage() {
                         type="checkbox"
                         className="mt-0.5 size-4 accent-emerald-600"
                         checked={false}
+                        disabled={!canCompleteActionItem(me, a.repId)}
                         onChange={() => setActionItemStatus(a.id, "done")}
                       />
                       <span className="text-slate-700">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { format, parseISO } from "date-fns";
@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { RepAvatar } from "@/components/rep-avatar";
 import { ScoreBadge, StatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
+import { homeFor } from "@/lib/permissions";
 import { daysSince, repStatus, useData, visitsFor, type VisitStatus } from "@/lib/store";
 import { overallScore, type Division, type Rep, type Visit } from "@/lib/types";
 
@@ -46,7 +47,17 @@ function greeting(now: Date) {
 }
 
 export default function DashboardPage() {
-  const { reps, visits, actionItems } = useData();
+  const { me } = useData();
+  const router = useRouter();
+  // The dashboard is a team view; a rep's home is their own performance page.
+  useEffect(() => {
+    if (me?.role === "rep") router.replace(homeFor(me));
+  }, [me, router]);
+  return me?.role === "rep" ? null : <Dashboard />;
+}
+
+function Dashboard() {
+  const { reps, visits, actionItems, me, can } = useData();
   const router = useRouter();
   const [division, setDivision] = useState<DivisionFilter>("All");
 
@@ -99,7 +110,7 @@ export default function DashboardPage() {
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div>
             <p className="text-sm font-medium text-white/75">{format(new Date(), "EEEE, MMMM d, yyyy")}</p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight">{greeting(new Date())}, Alex 👋</h1>
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight">{greeting(new Date())}, {me?.name.split(" ")[0]} 👋</h1>
             <p className="mt-2 max-w-md text-sm text-white/80">
               {overdueCount > 0
                 ? `${overdueCount} rep${overdueCount > 1 ? "s are" : " is"} overdue for a field visit. Let's keep the coaching on track.`
@@ -108,12 +119,14 @@ export default function DashboardPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <DivisionToggle value={division} onChange={setDivision} />
-            <Link
-              href="/visits/new"
-              className={cn(buttonVariants({ size: "lg" }), "h-10 bg-white px-5 font-semibold text-[#1a73e8] shadow-sm hover:bg-white/90")}
-            >
-              <Plus /> New Field Visit
-            </Link>
+            {can("createVisit") && (
+              <Link
+                href="/visits/new"
+                className={cn(buttonVariants({ size: "lg" }), "h-10 bg-white px-5 font-semibold text-[#1a73e8] shadow-sm hover:bg-white/90")}
+              >
+                <Plus /> New Field Visit
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -160,12 +173,18 @@ export default function DashboardPage() {
                     )}
                   </p>
                 </div>
-                <Link
-                  href={`/visits/new?rep=${s.rep.id}`}
-                  className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-                >
-                  Start visit
-                </Link>
+                {can("createVisit") ? (
+                  <Link
+                    href={`/visits/new?rep=${s.rep.id}`}
+                    className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                  >
+                    Start visit
+                  </Link>
+                ) : (
+                  <Link href={`/reps/${s.rep.id}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                    View
+                  </Link>
+                )}
               </div>
             ))}
           </CardContent>

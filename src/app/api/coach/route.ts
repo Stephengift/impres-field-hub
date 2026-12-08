@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { authorize } from "@/lib/auth";
+import { can } from "@/lib/permissions";
 import { CoachPlanSchema, describeVisit, fallbackPlan, type CoachRequest, type CoachResponse } from "@/lib/coach";
 
 /**
@@ -22,6 +24,10 @@ Guidelines:
 - Use Canadian English spelling.`;
 
 export async function POST(request: Request) {
+  // Only managers record visits, so only they get coaching suggestions.
+  const auth = await authorize((u) => can(u, "createVisit"));
+  if ("response" in auth) return auth.response;
+
   let body: CoachRequest;
   try {
     body = (await request.json()) as CoachRequest;

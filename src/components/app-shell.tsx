@@ -1,21 +1,45 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { BarChart3, ClipboardPlus, History, LayoutDashboard, RotateCcw, Users } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  BarChart3,
+  ClipboardPlus,
+  Database,
+  HardDrive,
+  History,
+  LayoutDashboard,
+  LogOut,
+  RotateCcw,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { ROLE_LABEL, type SessionUser } from "@/lib/permissions";
 import { useData } from "@/lib/store";
 
-const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/visits/new", label: "New Field Visit", icon: ClipboardPlus },
-  { href: "/reps", label: "Representatives", icon: Users },
-  { href: "/visits", label: "Visit History", icon: History },
-  { href: "/insights", label: "Team Insights", icon: BarChart3 },
-];
+type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
+
+/** Navigation per role (docs/DESIGN.md section 3). */
+function navFor(me: SessionUser | null): NavItem[] {
+  if (!me) return [];
+  if (me.role === "rep") {
+    return [
+      { href: `/reps/${me.id}`, label: "My Performance", icon: TrendingUp },
+      { href: "/visits", label: "My Visits", icon: History },
+    ];
+  }
+  return [
+    { href: "/", label: "Dashboard", icon: LayoutDashboard },
+    ...(me.role === "manager" ? [{ href: "/visits/new", label: "New Field Visit", icon: ClipboardPlus }] : []),
+    { href: "/reps", label: "Representatives", icon: Users },
+    { href: "/visits", label: "Visit History", icon: History },
+    { href: "/insights", label: "Team Insights", icon: BarChart3 },
+  ];
+}
 
 function isActive(pathname: string, href: string) {
   if (href === "/" || href === "/visits/new") return pathname === href;
@@ -24,12 +48,42 @@ function isActive(pathname: string, href: string) {
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { resetDemoData, ready } = useData();
+  // usePathname() must sit inside Suspense in Next.js 16. Pages only render in the browser anyway.
+  return (
+    <Suspense fallback={<div className="app-backdrop min-h-screen" />}>
+      <Shell>{children}</Shell>
+    </Suspense>
+  );
+}
 
-  function handleReset() {
+function Shell({ children }: { children: React.ReactNode }) {
+  const { resetDemoData, signOut, ready, me, can, source, sourceReason } = useData();
+  const pathname = usePathname();
+  const router = useRouter();
+  const onLoginPage = pathname === "/login";
+
+  // Signed out: every page except sign-in sends you to sign in.
+  useEffect(() => {
+    if (ready && !me && !onLoginPage) router.replace("/login");
+  }, [ready, me, onLoginPage, router]);
+
+  if (onLoginPage) {
+    return <div className="app-backdrop min-h-screen">{ready && children}</div>;
+  }
+
+  async function handleReset() {
     if (!window.confirm("Reset all data to the original demo data? Visits you added will be removed.")) return;
-    resetDemoData();
-    toast.success("Demo data restored");
+    try {
+      await resetDemoData();
+      toast.success("Demo data restored");
+    } catch (error) {
+      toast.error("Not reset", { description: (error as Error).message });
+    }
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    router.replace("/login");
   }
 
   return (
@@ -41,41 +95,60 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <p className="mt-2 text-sm text-[#5f6368]">Field Performance Hub</p>
         </div>
 
-        {/* usePathname() must sit inside Suspense in Next.js 16; the fallback is the same nav without a highlight */}
-        <Suspense fallback={<NavLinks pathname="" />}>
-          <ActiveNavLinks />
-        </Suspense>
+        <NavLinks items={navFor(me)} pathname={pathname} />
 
-        <div className="mx-3 mb-3 rounded-2xl bg-white/50 px-4 py-3 ring-1 ring-white/70 backdrop-blur-xl">
-          <p className="text-sm font-medium text-ink">Alex Morgan</p>
-          <p className="text-xs text-[#5f6368]">District Sales Manager · Eastern Canada</p>
-          <button
-            onClick={handleReset}
-            className="mt-3 flex items-center gap-1.5 text-xs text-brand hover:text-brand-dark"
-          >
-            <RotateCcw className="size-3" />
-            Reset demo data
-          </button>
-        </div>
+        {me && (
+          <div className="mx-3 mb-3 rounded-2xl bg-white/50 px-4 py-3 ring-1 ring-white/70 backdrop-blur-xl">
+            <p className="text-sm font-medium text-ink">{me.name}</p>
+            <p className="text-xs text-[#5f6368]">
+              {ROLE_LABEL[me.role]}
+              {me.role !== "rep" && " · Eastern Canada"}
+            </p>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <button onClick={handleSignOut} className="flex items-center gap-1.5 text-xs text-brand hover:text-brand-dark">
+                <LogOut className="size-3" />
+                Sign out
+              </button>
+              {can("resetDemoData") && (
+                <button onClick={handleReset} className="flex items-center gap-1.5 text-xs text-brand hover:text-brand-dark">
+                  <RotateCcw className="size-3" />
+                  Reset demo data
+                </button>
+              )}
+            </div>
+            {ready && (
+              <p
+                className="mt-2 flex items-center gap-1.5 text-[11px] text-[#5f6368]"
+                title={source === "database" ? "Saved in PostgreSQL (Supabase)" : sourceReason}
+              >
+                {source === "database" ? (
+                  <>
+                    <Database className="size-3 text-[#188038]" /> Connected to database
+                  </>
+                ) : (
+                  <>
+                    <HardDrive className="size-3 text-[#b06000]" /> Saved in this browser
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+        )}
       </aside>
 
       <main className="min-w-0 flex-1">
-        {/* Pages render only in the browser, once localStorage data is loaded.
-            (Data and "today" both live in the browser, so there is nothing useful to pre-render.) */}
-        <div className="mx-auto max-w-7xl px-8 py-8">{ready ? children : <PageSkeleton />}</div>
+        {/* Pages render only in the browser, once the user and their data have loaded.
+            ("Today" lives in the browser too, so there is nothing useful to pre-render.) */}
+        <div className="mx-auto max-w-7xl px-8 py-8">{ready && me ? children : <PageSkeleton />}</div>
       </main>
     </div>
   );
 }
 
-function ActiveNavLinks() {
-  return <NavLinks pathname={usePathname()} />;
-}
-
-function NavLinks({ pathname }: { pathname: string }) {
+function NavLinks({ items, pathname }: { items: NavItem[]; pathname: string }) {
   return (
     <nav className="flex-1 space-y-0.5 px-3">
-      {NAV.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
           <Link

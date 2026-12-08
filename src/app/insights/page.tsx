@@ -20,6 +20,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { RepAvatar } from "@/components/rep-avatar";
 import { cn } from "@/lib/utils";
+import { NotAllowed } from "@/components/not-allowed";
 import { useData, visitsFor } from "@/lib/store";
 import { CATEGORIES, SCALE, overallScore, type CategoryKey, type Division, type Rep, type Visit } from "@/lib/types";
 
@@ -61,6 +62,11 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 export default function InsightsPage() {
+  const { can } = useData();
+  return can("viewInsights") ? <Insights /> : <NotAllowed what="view team insights" />;
+}
+
+function Insights() {
   const { reps, visits } = useData();
   const [division, setDivision] = useState<DivisionFilter>("All");
   const [hover, setHover] = useState<{ repId: string; key: CategoryKey } | null>(null);

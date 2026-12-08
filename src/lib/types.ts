@@ -48,6 +48,8 @@ export interface Visit {
   developmentAreas: string;
   notes: string;
   nextVisitDate: string; // ISO date
+  archivedAt?: string;   // ISO date; set when archived (hidden, never deleted)
+  finalizedAt?: string;  // ISO date; set when finalised (locked for good)
 }
 
 export interface ActionItem {

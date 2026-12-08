@@ -4,7 +4,8 @@ import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
-import { ArrowDown, ArrowUp, ArrowUpDown, Plus, Search, X } from "lucide-react";
+import { ArchiveRestore, ArrowDown, Lock, ArrowUp, ArrowUpDown, Plus, Search, X } from "lucide-react";
+import { toast } from "sonner";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,7 +32,7 @@ export default function VisitHistoryPage() {
 }
 
 function VisitHistory() {
-  const { reps, visits, actionItems } = useData();
+  const { reps, visits, archivedVisits, actionItems, setVisitArchived, me, can } = useData();
   const router = useRouter();
   const params = useSearchParams();
 
@@ -42,13 +43,15 @@ function VisitHistory() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [minScore, setMinScore] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [sort, setSort] = useState<{ key: SortKey; dir: "asc" | "desc" }>({ key: "date", dir: "desc" });
 
   const repById = useMemo(() => new Map(reps.map((r) => [r.id, r])), [reps]);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const filtered = visits
+    const source = showArchived ? [...visits, ...archivedVisits] : visits;
+    const filtered = source
       .map((v) => ({ visit: v, rep: repById.get(v.repId), score: overallScore(v) }))
       .filter(({ visit: v, rep, score }) => {
         if (!rep) return false;
@@ -73,7 +76,7 @@ function VisitHistory() {
       if (sort.key === "rep") return a.rep!.name.localeCompare(b.rep!.name) * dir || b.visit.date.localeCompare(a.visit.date);
       return a.visit.date.localeCompare(b.visit.date) * dir;
     });
-  }, [visits, repById, query, repId, division, customerType, from, to, minScore, sort]);
+  }, [visits, archivedVisits, showArchived, repById, query, repId, division, customerType, from, to, minScore, sort]);
 
   const openActionsByVisit = useMemo(() => {
     const m = new Map<string, number>();
@@ -102,12 +105,20 @@ function VisitHistory() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">Visit History</h1>
-          <p className="mt-1 text-sm text-slate-500">Search and filter every field visit you&apos;ve recorded.</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{me?.role === "rep" ? "My Visits" : "Visit History"}</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {me?.role === "rep"
+              ? "Your field visits, shared once your manager has finalised them."
+              : me?.role === "director"
+                ? "Every field visit in your region (read-only)."
+                : "Search and filter every field visit you\u2019ve recorded."}
+          </p>
         </div>
-        <Link href="/visits/new" className={cn(buttonVariants({ size: "lg" }), "bg-brand px-4 hover:bg-brand-dark")}>
-          <Plus /> New Field Visit
-        </Link>
+        {can("createVisit") && (
+          <Link href="/visits/new" className={cn(buttonVariants({ size: "lg" }), "bg-brand px-4 hover:bg-brand-dark")}>
+            <Plus /> New Field Visit
+          </Link>
+        )}
       </div>
 
       {/* Filters */}
@@ -163,6 +174,17 @@ function VisitHistory() {
               to
               <Input type="date" className="h-9 w-38" value={to} onChange={(e) => setTo(e.target.value)} aria-label="To date" />
             </div>
+            {archivedVisits.length > 0 && (
+              <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-sm text-slate-600">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[#1a73e8]"
+                  checked={showArchived}
+                  onChange={(e) => setShowArchived(e.target.checked)}
+                />
+                Show archived ({archivedVisits.length})
+              </label>
+            )}
             {filtersActive && (
               <button onClick={clearFilters} className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-ink">
                 <X className="size-4" /> Clear filters
@@ -176,7 +198,8 @@ function VisitHistory() {
       <Card>
         <CardContent>
           <p className="mb-3 text-sm text-slate-500">
-            Showing <span className="font-medium text-ink">{rows.length}</span> of {visits.length} visits
+            Showing <span className="font-medium text-ink">{rows.length}</span> of{" "}
+            {visits.length + (showArchived ? archivedVisits.length : 0)} visits
             {rows.length > 0 && (
               <>
                 {" "}
@@ -205,8 +228,19 @@ function VisitHistory() {
               </TableHeader>
               <TableBody>
                 {rows.map(({ visit: v, rep, score }) => (
-                  <TableRow key={v.id} className="cursor-pointer" onClick={() => router.push(`/visits/${v.id}`)}>
-                    <TableCell className="whitespace-nowrap text-slate-600">{format(parseISO(v.date), "MMM d, yyyy")}</TableCell>
+                  <TableRow
+                    key={v.id}
+                    className={cn("cursor-pointer", v.archivedAt && "bg-slate-50/70 text-slate-400 [&_p]:text-slate-400")}
+                    onClick={() => router.push(`/visits/${v.id}`)}
+                  >
+                    <TableCell className="whitespace-nowrap text-slate-600">
+                      <span className="inline-flex items-center gap-1.5">
+                        {format(parseISO(v.date), "MMM d, yyyy")}
+                        {v.finalizedAt && (
+                          <Lock className="size-3 text-slate-400" aria-label="Finalised" />
+                        )}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2.5">
                         <RepAvatar rep={rep!} size="sm" />
@@ -220,7 +254,21 @@ function VisitHistory() {
                     <TableCell className="max-w-72 truncate text-slate-600">{v.accountsVisited || "-"}</TableCell>
                     <TableCell className="text-center text-slate-600">{openActionsByVisit.get(v.id) ?? "-"}</TableCell>
                     <TableCell className="text-center">
-                      <ScoreBadge score={score} />
+                      {v.archivedAt && can("editVisit") ? (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation(); // don't open the visit
+                            setVisitArchived(v.id, false);
+                            toast.success(`Visit with ${rep!.name} restored`);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100"
+                          title="Archived: click to restore"
+                        >
+                          <ArchiveRestore className="size-3.5" /> Restore
+                        </button>
+                      ) : (
+                        <ScoreBadge score={score} />
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

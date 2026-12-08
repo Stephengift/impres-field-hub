@@ -41,6 +41,20 @@ interface VisitSpec {
 }
 
 const NEXT_VISIT_DAYS = 35; // 5 weeks: middle of the 4–6 week cadence
+const LAST_FINALISED_DATE = "2026-11-13";
+
+// ---------- Sign-in accounts (testing only: everyone shares one password) ----------
+
+export const DEMO_PASSWORD = "Impres2026";
+
+export const DEMO_MANAGER = { id: "mgr-alex", name: "Alex Morgan", email: "alex@impres.demo" } as const;
+export const DEMO_DIRECTOR = { id: "dir-jordan", name: "Jordan Lee", email: "jordan@impres.demo" } as const;
+
+/** A rep's sign-in email: their first name, without accents, e.g. emilie@impres.demo */
+export function repEmail(rep: Pick<Rep, "name">): string {
+  const first = rep.name.split(" ")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return `${first}@impres.demo`;
+}
 
 const specs: Record<string, VisitSpec[]> = {
   "rep-sarah": [
@@ -300,6 +314,9 @@ function build() {
         developmentAreas: s.developmentAreas,
         notes: s.notes,
         nextVisitDate: iso(addDays(parseISO(s.date), NEXT_VISIT_DAYS)),
+        // Visits are reviewed with the rep and locked two days later. The most recent ones
+        // (after mid-November) are still drafts, so Edit and Finalise can be shown in the demo.
+        ...(nextSpec || s.date <= LAST_FINALISED_DATE ? { finalizedAt: iso(addDays(parseISO(s.date), 2)) } : {}),
       });
 
       // Action items from earlier visits were reviewed (done) at the next visit;

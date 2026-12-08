@@ -9,12 +9,18 @@ import { RepAvatar } from "@/components/rep-avatar";
 import { Sparkline } from "@/components/sparkline";
 import { ScoreBadge, StatusBadge } from "@/components/status-badge";
 import { cn } from "@/lib/utils";
+import { NotAllowed } from "@/components/not-allowed";
 import { daysSince, repStatus, useData, visitsFor, type VisitStatus } from "@/lib/store";
 import { overallScore } from "@/lib/types";
 
 const STATUS_ORDER: Record<VisitStatus, number> = { overdue: 0, "never-visited": 1, "due-soon": 2, "on-track": 3 };
 
 export default function RepsPage() {
+  const { can } = useData();
+  return can("viewTeam") ? <Reps /> : <NotAllowed what="view the team" />;
+}
+
+function Reps() {
   const { reps, visits, actionItems } = useData();
 
   const cards = useMemo(
