@@ -4,7 +4,7 @@
  * so the two can never disagree.
  */
 
-export type Role = "manager" | "rep" | "director" | "admin";
+export type Role = "manager" | "rep" | "director";
 
 /** Who is signed in. Kept in a signed cookie; never trusted from the browser without checking. */
 export interface SessionUser {
@@ -18,7 +18,6 @@ export const ROLE_LABEL: Record<Role, string> = {
   manager: "District Sales Manager",
   rep: "Sales Representative",
   director: "Regional Director",
-  admin: "Administrator",
 };
 
 export type Action =

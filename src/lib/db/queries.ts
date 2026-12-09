@@ -62,7 +62,7 @@ export async function ensureDemoAccounts(db: Db) {
     const accounts = [
       { id: demo.DEMO_MANAGER.id, email: demo.DEMO_MANAGER.email },
       { id: demo.DEMO_DIRECTOR.id, email: demo.DEMO_DIRECTOR.email },
-      ...demo.reps.map((r) => ({ id: r.id, email: demo.repEmail(r) })),
+      ...demo.reps.map((r) => ({ id: r.id, email: r.email })),
     ];
     for (const a of accounts) {
       await tx`
@@ -314,7 +314,7 @@ export async function resetDemoData(db: Db) {
     await tx`
       insert into users ${tx(
         demo.reps.map((r) => ({
-          ...person(r.id, r.name, demo.repEmail(r), "rep", m.id),
+          ...person(r.id, r.name, r.email, "rep", m.id),
           division: r.division,
           territory: r.territory,
           start_date: r.startDate,
@@ -334,6 +334,7 @@ export async function resetDemoData(db: Db) {
         })),
       )}`;
 
+      //Assigning reps to visits
     await tx`
       insert into visits ${tx(
         demo.visits.map((v) => ({

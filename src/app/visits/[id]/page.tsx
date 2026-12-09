@@ -193,7 +193,7 @@ export default function VisitDetailPage() {
                 </span>
                 <p className="flex-1 text-xs text-slate-500">
                   {canEdit
-                    ? "Editable until you finalise it after reviewing with the rep."
+                    ? `Draft: ${rep?.name.split(" ")[0] ?? "The rep"} can't see this visit until you finalise it.`
                     : "Not yet finalised by the manager."}
                 </p>
                 {!archived && canEdit && (

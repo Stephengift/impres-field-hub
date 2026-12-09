@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IMPRES Field Performance Hub
 
-## Getting Started
+A web app for district sales managers to record and track performance ratings from field visits with their sales representatives, and to coach them between visits.
 
-First, run the development server:
+Design: [docs/DESIGN.md](docs/DESIGN.md).
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Stack
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Next.js (App Router) and TypeScript, PostgreSQL on Supabase, Tailwind CSS with shadcn/ui components, Recharts, zod, and the Anthropic SDK for the AI coaching assistant.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run it locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy `.env.example` to `.env.local` and fill in the values:
+   - `DATABASE_URL`: Supabase → Connect → "Transaction pooler" (port 6543). Put it in double quotes if the password contains `#`. Leave it empty to run on browser storage only.
+   - `SESSION_SECRET`: any random string of 32+ characters (the command is in `.env.example`).
+   - `ANTHROPIC_API_KEY` (optional): enables the AI coach; without it the app uses rule-based suggestions.
+3. Create the tables: open Supabase → SQL Editor, paste [supabase/schema.sql](supabase/schema.sql), and run it. It is safe to run again.
+4. Start the app:
+   ```bash
+   npm run dev
+   ```
+   Open http://localhost:3000. The demo data loads by itself the first time.
 
-## Learn More
+## Demo accounts
 
-To learn more about Next.js, take a look at the following resources:
+Every account uses the password `Impres2026` (testing only).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Role | Email | Sees |
+|---|---|---|
+| Manager | alex@impres.demo | Their team; records, edits, finalises and archives visits |
+| Rep | sarah@impres.demo | Only their own finalised visits, no private notes |
+| Director | jordan@impres.demo | The whole region, read-only |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The other reps sign in as their first name (`marcus@`, `priya@`, `david@`, `emilie@`, `james@`, `aisha@`, `ryan@impres.demo`). The accounts and demo data are defined in [src/lib/demo-data.ts](src/lib/demo-data.ts).
 
-## Deploy on Vercel
+## Scripts
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Production build |
+| `npm start` | Run the production build |
+| `npm run lint` | Lint |

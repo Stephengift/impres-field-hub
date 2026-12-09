@@ -46,6 +46,11 @@ const RATING_STYLE: Record<number, string> = {
  * Editing changes details, ratings, notes and the next visit date; a visit's action items
  * are ticked off on the visit page, and its rep can't change.
  */
+// Outside the component so the React compiler doesn't treat it as render code.
+function newVisitId() {
+  return `v-${Date.now()}`;
+}
+
 export function VisitForm({ editing }: { editing?: Visit }) {
   const { reps, visits, archivedVisits, actionItems, addVisit, updateVisit, setActionItemStatus } = useData();
   const router = useRouter();
@@ -128,7 +133,7 @@ export function VisitForm({ editing }: { editing?: Visit }) {
       return;
     }
 
-    const visitId = editing?.id ?? `v-${Date.now()}`;
+    const visitId = editing?.id ?? newVisitId();
     const visit: Visit = {
       id: visitId,
       repId,
@@ -177,7 +182,7 @@ export function VisitForm({ editing }: { editing?: Visit }) {
     Object.entries(reviewed).forEach(([id, status]) => setActionItemStatus(id, status));
 
     toast.success(`Visit with ${rep?.name} saved`, {
-      description: `Overall score ${overallScore(visit).toFixed(1)} · Next visit scheduled for ${format(parseISO(effectiveNextVisit), "MMM d, yyyy")}`,
+      description: `Saved as a draft. Finalise it to share with ${rep?.name.split(" ")[0] ?? "the rep"}. Next visit ${format(parseISO(effectiveNextVisit), "MMM d, yyyy")}`,
     });
     router.push(`/visits/${visitId}`);
   }

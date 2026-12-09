@@ -10,8 +10,6 @@ import type { SessionUser } from "@/lib/permissions";
  *   SESSION_SECRET. It can't be read by page scripts (httpOnly) or changed without breaking the
  *   signature, so the role in it can be trusted.
  * - Every API route calls authorize() before touching data.
- *
- * Production would use Microsoft Entra ID (SSO) instead; the permission checks stay the same.
  */
 
 const COOKIE = "impres_session";

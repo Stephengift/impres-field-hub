@@ -8,14 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DEMO_DIRECTOR, DEMO_MANAGER, DEMO_PASSWORD } from "@/lib/demo-data";
+import { DEMO_DIRECTOR, DEMO_MANAGER, DEMO_PASSWORD, reps } from "@/lib/demo-data";
 import { homeFor } from "@/lib/permissions";
 import { useData } from "@/lib/store";
 
 /** Testing accounts shown on the page so the demo is quick to drive. */
+const DEMO_REP = reps.find((r) => r.id === "rep-sarah")!;
+
 const DEMO_ACCOUNTS = [
   { email: DEMO_MANAGER.email, name: DEMO_MANAGER.name, role: "Manager", sees: "Their whole team, can record and edit visits" },
-  { email: "sarah@impres.demo", name: "Sarah Chen", role: "Rep", sees: "Only her own finalised visits, no private notes" },
+  { email: DEMO_REP.email, name: DEMO_REP.name, role: "Rep", sees: "Only her own finalised visits, no private notes" },
   { email: DEMO_DIRECTOR.email, name: DEMO_DIRECTOR.name, role: "Director", sees: "The whole region, read-only" },
 ];
 

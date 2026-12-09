@@ -23,6 +23,9 @@ import { useData } from "@/lib/store";
 
 type NavItem = { href: string; label: string; icon: typeof LayoutDashboard };
 
+/** Hidden so nobody using a shared link can wipe the data. Set to true to show it again. */
+const SHOW_RESET_BUTTON = false;
+
 /** Navigation per role (docs/DESIGN.md section 3). */
 function navFor(me: SessionUser | null): NavItem[] {
   if (!me) return [];
@@ -109,7 +112,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 <LogOut className="size-3" />
                 Sign out
               </button>
-              {can("resetDemoData") && (
+              {SHOW_RESET_BUTTON && can("resetDemoData") && (
                 <button onClick={handleReset} className="flex items-center gap-1.5 text-xs text-brand hover:text-brand-dark">
                   <RotateCcw className="size-3" />
                   Reset demo data

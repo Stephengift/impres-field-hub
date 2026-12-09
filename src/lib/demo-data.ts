@@ -15,15 +15,18 @@ import type { ActionItem, CustomerType, Ratings, Rep, Visit } from "./types";
  * Team-wide gap: Closing / Gaining Commitment (~2.8 average) → team training insight.
  */
 
-export const reps: Rep[] = [
-  { id: "rep-sarah",  name: "Sarah Chen",      division: "Pharma",          territory: "Ottawa East",     startDate: "2023-03-06", avatarColor: "#2563eb" },
-  { id: "rep-marcus", name: "Marcus Thompson", division: "Pharma",          territory: "GTA North",       startDate: "2019-09-03", avatarColor: "#059669" },
-  { id: "rep-priya",  name: "Priya Sharma",    division: "Pharma",          territory: "Toronto Central", startDate: "2026-05-04", avatarColor: "#d97706" },
-  { id: "rep-david",  name: "David Okafor",    division: "Pharma",          territory: "Ottawa West",     startDate: "2017-01-16", avatarColor: "#dc2626" },
-  { id: "rep-emilie", name: "Émilie Tremblay", division: "Pharma",          territory: "Montréal South",  startDate: "2021-02-01", avatarColor: "#7c3aed" },
-  { id: "rep-james",  name: "James MacLeod",   division: "Medical Devices", territory: "Halifax",         startDate: "2020-06-15", avatarColor: "#0891b2" },
-  { id: "rep-aisha",  name: "Aisha Rahman",    division: "Medical Devices", territory: "Calgary",         startDate: "2022-08-08", avatarColor: "#db2777" },
-  { id: "rep-ryan",   name: "Ryan Kowalski",   division: "Medical Devices", territory: "Winnipeg",        startDate: "2024-01-08", avatarColor: "#4f46e5" },
+/** A demo rep plus their sign-in email (the email lives in the users table, not in the app's Rep type). */
+export type DemoRep = Rep & { email: string };
+
+export const reps: DemoRep[] = [
+  { id: "rep-sarah",  email: "sarah@impres.demo",  name: "Sarah Chen",      division: "Pharma",          territory: "Ottawa East",     startDate: "2023-03-06", avatarColor: "#2563eb" },
+  { id: "rep-marcus", email: "marcus@impres.demo", name: "Marcus Thompson", division: "Pharma",          territory: "GTA North",       startDate: "2019-09-03", avatarColor: "#059669" },
+  { id: "rep-priya",  email: "priya@impres.demo",  name: "Priya Sharma",    division: "Pharma",          territory: "Toronto Central", startDate: "2026-05-04", avatarColor: "#d97706" },
+  { id: "rep-david",  email: "david@impres.demo",  name: "David Okafor",    division: "Pharma",          territory: "Ottawa West",     startDate: "2017-01-16", avatarColor: "#dc2626" },
+  { id: "rep-emilie", email: "emilie@impres.demo", name: "Émilie Tremblay", division: "Pharma",          territory: "Montréal South",  startDate: "2021-02-01", avatarColor: "#7c3aed" },
+  { id: "rep-james",  email: "james@impres.demo",  name: "James MacLeod",   division: "Medical Devices", territory: "Halifax",         startDate: "2020-06-15", avatarColor: "#0891b2" },
+  { id: "rep-aisha",  email: "aisha@impres.demo",  name: "Aisha Rahman",    division: "Medical Devices", territory: "Calgary",         startDate: "2022-08-08", avatarColor: "#db2777" },
+  { id: "rep-ryan",   email: "ryan@impres.demo",   name: "Ryan Kowalski",   division: "Medical Devices", territory: "Winnipeg",        startDate: "2024-01-08", avatarColor: "#4f46e5" },
 ];
 
 /** Ratings in CATEGORIES order: [promotionalData, studyAids, objectionHandling, preCallPlanning, openingEngagement, closing, compliance] */
@@ -48,13 +51,8 @@ const LAST_FINALISED_DATE = "2026-11-13";
 export const DEMO_PASSWORD = "Impres2026";
 
 export const DEMO_MANAGER = { id: "mgr-alex", name: "Alex Morgan", email: "alex@impres.demo" } as const;
+//export const DEMO_MANAGER = { id: "mgr-alex", name: "Alex Morgan", email: "alex@impres.demo" } as const;
 export const DEMO_DIRECTOR = { id: "dir-jordan", name: "Jordan Lee", email: "jordan@impres.demo" } as const;
-
-/** A rep's sign-in email: their first name, without accents, e.g. emilie@impres.demo */
-export function repEmail(rep: Pick<Rep, "name">): string {
-  const first = rep.name.split(" ")[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return `${first}@impres.demo`;
-}
 
 const specs: Record<string, VisitSpec[]> = {
   "rep-sarah": [

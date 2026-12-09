@@ -1,29 +1,28 @@
 -- IMPRES Field Performance Hub: database schema (PostgreSQL / Supabase)
 --
 -- Run once: Supabase dashboard → SQL Editor → paste this file → Run.
--- Safe to run again (it only creates what is missing).
+-- Safe to run again (it only creates what is missing, and upgrades older versions).
 -- The app loads the demo data by itself the first time it finds the tables empty.
---
--- This is the proof-of-concept version of the schema in docs/DESIGN.md:
--- same tables and rules, but text IDs (to keep the demo data readable) and no login yet.
+-- Text IDs (rep-sarah, mgr-alex) keep the demo data readable. See docs/DESIGN.md section 5.
 
 create table if not exists regions (
   id    text primary key,
   name  text not null
 );
 
--- Managers, reps, directors and admins are all users; a rep points to their manager.
+-- Managers, reps and directors are all users; a rep points to their manager.
 create table if not exists users (
   id            text primary key,
   full_name     text not null,
   email         text unique,
-  role          text not null check (role in ('manager', 'rep', 'director', 'admin')),
+  role          text not null constraint users_role_check check (role in ('manager', 'rep', 'director')),
   manager_id    text references users (id),
   region_id     text references regions (id),
   division      text check (division in ('Pharma', 'Medical Devices')),
   territory     text,
   start_date    date,
-  avatar_color  text
+  avatar_color  text,
+  password_hash text            -- scrypt hash with a random salt, never the password
 );
 
 -- Rating categories are data, so a new skill needs no code change.
@@ -47,8 +46,7 @@ create table if not exists visits (
   development_areas  text not null default '',
   next_visit_date    date,
   created_at         timestamptz not null default now(),
-  shared_at          timestamptz,   -- visible to the rep after this (production)
-  finalized_at       timestamptz,   -- locked after this (production)
+  finalized_at       timestamptz,   -- locked, and visible to the rep, after this
   archived_at        timestamptz,   -- soft delete: hidden, never erased
   unique (rep_id, visit_date)       -- a field visit is one rep, one day
 );
@@ -81,9 +79,9 @@ create table if not exists action_items (
 create index if not exists visits_rep_date_idx on visits (rep_id, visit_date);
 create index if not exists action_items_rep_status_idx on action_items (rep_id, status);
 
--- Row-level security on, with no policies yet: Supabase's public API (anon key) can read
+-- Row-level security on, with no policies: Supabase's public API (anon key) can read
 -- or change nothing. Only the app's server, which connects as the table owner, has access.
--- The login version adds the per-role policies from docs/DESIGN.md section 6.
+-- Per-role filtering happens in the server's SQL (docs/DESIGN.md section 6).
 alter table regions             enable row level security;
 alter table users               enable row level security;
 alter table categories          enable row level security;
@@ -93,7 +91,7 @@ alter table visit_private_notes enable row level security;
 alter table action_items        enable row level security;
 
 -- ---------------------------------------------------------------------------
--- Finalised visits are locked (enforcement layer 5 in docs/DESIGN.md).
+-- Finalised visits are locked (docs/DESIGN.md section 6).
 -- Once finalized_at is set, the visit's details, ratings and private notes can't change,
 -- and it can't be un-finalised, even by someone bypassing the app.
 -- Archiving (hiding) a finalised visit is still allowed: it doesn't change the record.
@@ -148,7 +146,9 @@ create or replace trigger notes_protect_finalized
   for each row execute function protect_finalized_child();
 
 -- ---------------------------------------------------------------------------
--- Sign-in (proof of concept): passwords are stored hashed (scrypt), never as plain text.
--- Production would use Microsoft Entra ID (SSO) and drop this column.
+-- Upgrades for databases created by an earlier version of this file.
 -- ---------------------------------------------------------------------------
 alter table users add column if not exists password_hash text;
+alter table visits drop column if exists shared_at;
+alter table users drop constraint if exists users_role_check;
+alter table users add constraint users_role_check check (role in ('manager', 'rep', 'director'));

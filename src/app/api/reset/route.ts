@@ -5,7 +5,7 @@ import { can } from "@/lib/permissions";
 
 /**
  * POST /api/reset: empty the database and load the demo data again (managers only).
- * Demo-only: production would have no such endpoint (and no deletes at all).
+ * Demo only: the one place anything is deleted.
  */
 export async function POST() {
   const auth = await authorize((u) => can(u, "resetDemoData"));
