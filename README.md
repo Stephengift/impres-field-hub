@@ -6,7 +6,7 @@ Design: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Stack
 
-Next.js (App Router) and TypeScript, PostgreSQL on Supabase, Tailwind CSS with shadcn/ui components, Recharts, zod, and the Anthropic SDK for the AI coaching assistant.
+Next.js (App Router) and TypeScript, PostgreSQL on Supabase, Tailwind CSS and the Anthropic SDK for the AI coaching assistant.
 
 ## Run it locally
 
