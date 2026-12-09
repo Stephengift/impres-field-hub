@@ -44,4 +44,3 @@ The other reps sign in as their first name (`marcus@`, `priya@`, `david@`, `emil
 | `npm run dev` | Start the development server |
 | `npm run build` | Production build |
 | `npm start` | Run the production build |
-| `npm run lint` | Lint |
